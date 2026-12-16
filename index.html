@@ -40,21 +40,21 @@
 </main>
 
 <script>
-/* ES5 ONLY on purpose: this runs before anything else on the console.
-   ---------------------------------------------------------------------
-   THE ADDRESS BAR.
-   The bootstrap reads its settings out of location.search, and it is never
-   edited here, so they have to be in the URL when the module loads:
-     chain_afunix.js  repl, verbose, h1, primattempts
-     core.js          slots          <- 5000000 is MEASURED; 500000 gives
-                                        source-covered=false and ADDROF-FAIL
-   They are therefore pushed in with history.replaceState -- no navigation,
-   no second page load -- and taken straight back out again the moment the
-   console's own REPL is up. Waiting for the REPL is not a guess: it only
-   comes up after the whole primitive is built, so every one of those reads
-   is long past by then. (`auto` is NOT read by anything in the chain; the
-   old 14.02 page invented it for its own redirect, which is why there is no
-   redirect here at all.) */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 (function(){
   var Q = "h1=1&repl=1&verbose=1&slots=5000000&primattempts=3";
   var BARE = location.pathname;
@@ -82,15 +82,15 @@
     try{x.send(null);}catch(e){cb(0,null);}
   }
 
-  /* ARMING. Not pressable until the console's own REPL is long-polling
-     GET /cmd -- that is what executes the stages, so arming on anything
-     else would queue work nothing is listening for. */
+
+
+
   var waited=0,arm=setInterval(function(){
     waited+=1000;
     get("/jbstat",function(st,j){
       if(j&&j.page_alive&&!armed&&!pressed){
         armed=true;clearInterval(arm);
-        if(window.__cleanBar)window.__cleanBar();   /* settings are read; tidy up */
+        if(window.__cleanBar)window.__cleanBar();
         b.disabled=false;b.textContent="JB";s.textContent="";
         try{b.focus();}catch(e){}
       }

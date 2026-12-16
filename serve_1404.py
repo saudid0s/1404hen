@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""
-Serve the FW 14.04 one-button HEN page and capture its log.
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
 
-    python serve_zrm.py            # then open the printed URL on the PS4
-
-`python -m http.server` answers POST with 501, so every log line the chain
-sends is lost and the run looks silent. chain_lapse.js reports progress with
-
-    POST t   (application/x-www-form-urlencoded)
-    PS4-S4Q&tag=<tag>&detail=<detail>
-
-This accepts those, prints them live, and writes them to zrm_log.txt.
-
-Two things worth knowing before you run it:
-
-  * Add ?verbose=1 to the URL. Without it the chain runs its log lines
-    through terse(), which truncates at the first sentence break and caps
-    them at 140 characters. With it you get the full text.
-
-  * The page declares manifest="cache.appcache", so the console will keep
-    serving the cached copy until the manifest itself changes. Edit any
-    chain file without touching the manifest and the PS4 runs the old one.
-    Pass --bump to rewrite the build comment and force a re-download.
-"""
 
 import hashlib
 import http.server
@@ -39,46 +39,46 @@ import queue
 import threading
 
 PORT = 1992
-if "--port" in sys.argv:            # so it can run beside serve_zrm.py
+if "--port" in sys.argv:
     PORT = int(sys.argv[sys.argv.index("--port") + 1])
 ROOT = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(ROOT, "zrm_log.txt")
 
-# Live REPL: commands are long-polled by the WebProcess (GET /cmd), eval'd
-# there with the exploit primitive in scope, and their result POSTed back
-# (POST /result). One established primitive, many commands.
-#
-# Two ways to submit a command:
-#   * type it on this server's stdin
-#   * open http://<ip>:1992/repl.html in a browser and type it there
-#
-# The browser console is the better one. stdin goes through the terminal's
-# line discipline, which silently truncated a 340-character one-liner at
-# ~325 chars and handed the WebProcess half an expression ("Unexpected end
-# of script"). An HTTP POST body has no such limit, and it carries newlines,
-# so multi-line commands work too.
+
+
+
+
+
+
+
+
+
+
+
+
+
 CMDQ = queue.Queue()
 
-# The command currently handed to the console but not yet answered. Kept so a
-# page that dies mid-command does not take the command to the grave with it.
+
+
 INFLIGHT = None
 INFLIGHT_TS = 0.0
-INFLIGHT_TTL = 300          # seconds before the same command is handed out again
+INFLIGHT_TTL = 300
 INFLIGHT_TRIES = 0
-INFLIGHT_MAX = 1           # hand a command out ONCE. Never re-deliver a fire.
-# Unbounded re-delivery turned a probe that kills the page into an infinite
-# loop: every fresh page pulled the same heavy command and died on it, so the
-# console OOMed over and over with nothing queued by hand. Two attempts is
-# enough to survive one page death; a command that kills twice is the problem.
+INFLIGHT_MAX = 1
+
+
+
+
 INFLIGHT_LOCK = threading.Lock()
 
-# Unix time of the last GET /cmd long-poll. The page polls continuously, so
-# this is a free liveness signal: no command has to be queued to learn whether
-# the console still has a page. 0 means nothing has ever polled.
+
+
+
 LAST_POLL = 0.0
 
-# Everything that happens - commands sent, results returned, chain log lines -
-# in one ordered transcript the browser console replays and tails via GET /out.
+
+
 FEED = []
 FEED_CV = threading.Condition()
 
@@ -89,27 +89,27 @@ def feed_add(kind, text):
         FEED_CV.notify_all()
 
 
-# =======================================================================
-# THE JB RUNNER.  GET /jb starts it, GET /jbstat reports it.
-#
-# This does NOT touch the bootstrap. chain_afunix.js long-polls GET /cmd,
-# evals what it gets with the exploit primitive in scope, and POSTs the
-# answer to /result -- and the /cmd route already refuses to hand out a
-# second command while one is INFLIGHT. So a run is just: push a stage,
-# wait for its result, check its gate, push the next.
-#
-# EVERY STEP BELOW IS THE EXACT TEXT THAT RAN ON THE CONSOLE on
-# 2026-12-05, in the same order, with the same gate. Nothing here is new
-# logic; it is that session turned into a button.
-# =======================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
 JB_LOCK = threading.Lock()
 JB = {"state": "idle", "step": 0, "total": 7, "phase": "", "ok": None,
       "err": None, "steps": [], "started": None}
 
-# (label, file-to-send or None, literal-to-send or None, gate substring)
-# A gate is a substring that MUST appear in that step's result, or the run
-# stops. "ok" is never assumed from the absence of an exception: the
-# console's own answer has to say so.
+
+
+
+
 JB_STAGES = [
     ("kernel chain + .text patches", "stages/01_fire_bh.js", None,
      ('"JLE":true', '"bad":0,"sy_call":true')),
@@ -126,7 +126,7 @@ JB_STAGES = [
 
 
 def jb_wait_result(from_index, timeout):
-    """Block until a 'res' entry lands at or after from_index."""
+
     deadline = time.time() + timeout
     while True:
         with FEED_CV:
@@ -140,16 +140,16 @@ def jb_wait_result(from_index, timeout):
 
 
 def jb_cands(raw):
-    """Every form the console's answer could have arrived in.
+\
+\
+\
+\
+\
+\
+\
+\
+\
 
-    A step whose JS returns an OBJECT reaches us as that object's JSON, so
-    a gate like '"JLE":true' matches the raw body. A step whose JS returns
-    a STRING (every JSON.stringify(...) stage does) is JSON-encoded ONE MORE
-    TIME by the page, so the body is '"{\\"passed\\":true}"' -- every quote
-    backslashed, and the same gate is absent. Unwrap the string layers and
-    gate on the union, so a gate is written once in the shape the JS
-    produced it.
-    """
     out = [raw]
     s = raw
     for _ in range(4):
@@ -193,7 +193,7 @@ def jb_thread(start=1):
                                         len(JB_STAGES), C.R, label))
         mark = len(FEED)
         CMDQ.put(sent)
-        # the fire walks the whole kernel; it took ~200 s on hardware
+
         res = jb_wait_result(mark, 600 if path else 180)
         if res is None:
             with JB_LOCK:
@@ -256,8 +256,8 @@ def lan_ip():
         return "127.0.0.1"
 
 
-# Tags the chain uses carry their own severity; colour by what they say
-# rather than guessing from position in the run.
+
+
 def colour_for(tag, detail):
     t = (str(tag) + " " + str(detail)).lower()
     if re.search(r"\bfail|error|abort|refus|denied|bad\b|not found|missing", t):
@@ -274,8 +274,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().__init__(*a, directory=ROOT, **kw)
 
     def log_message(self, fmt, *args):
-        # Static hits are noise once the cache is warm; keep them dim and
-        # out of the way so the chain's own log stands out.
+
+
         msg = fmt % args
         if "POST" in msg:
             return
@@ -286,33 +286,33 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return "text/cache-manifest"
         return super().guess_type(path)
 
-    # The fw14 entry path (h.html / h1_webprocess.html / repl.html) declares NO
-    # manifest= , so appcache is not what makes an edited chain file go stale
-    # there -- the ordinary HTTP cache is. ps4_offsets.js is the file that keeps
-    # getting edited (a 13.50 block, then 14.02, now 14.04) and it is the one
-    # whose staleness is silent: the chain prints "no offsets for this firmware"
-    # or, worse, runs the previous firmware's table. Serve the whole fw14 path
-    # no-store so a reload always re-reads it.
-    #
-    # Deliberately NOT applied to index.html / run_lapse.html / run_poops.html /
-    # chain_lapse.js / chain_poops.js: those ARE manifest-listed, and some
-    # WebKit builds refuse to put a no-store response into an appcache group.
+
+
+
+
+
+
+
+
+
+
+
     NO_STORE = ("h.html", "h1_webprocess.html", "repl.html", "go.html",
                 "chain_afunix.js", "ps4_offsets.js",
-                # the JB page and its stages: a cached copy of any of
-                # these silently runs an older build than the one on disk
+
+
                 "index.html", "core.js",
                 "01_fire_bh.js", "02_hen_def.js")
 
     def end_headers(self):
-        # The manifest must never be stale-cached by an intermediary, or the
-        # console will not notice a rebuilt chain.
+
+
         if self.path.endswith(".appcache"):
             self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
         else:
             name = self.path.split("?", 1)[0].rsplit("/", 1)[-1]
-            # a bare GET / is the JB page too, and an empty basename
-            # would otherwise slip past the list and be cached
+
+
             if name == "":
                 name = "index.html"
             if name in self.NO_STORE:
@@ -336,8 +336,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         route = self.path.split("?", 1)[0].lstrip("/")
 
-        # Transcript tail for the browser console. Long-polls so the page shows
-        # a result the instant the PS4 posts it, without hammering the server.
+
+
         if route == "out":
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             try:
@@ -346,8 +346,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 since = 0
             deadline = time.time() + 20
             with FEED_CV:
-                # A restarted server has a shorter FEED than the page remembers;
-                # rewinding to 0 replays rather than hanging forever.
+
+
                 if since > len(FEED):
                     since = 0
                 while len(FEED) <= since and time.time() < deadline:
@@ -357,20 +357,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                             "pending": CMDQ.qsize()})
             return
 
-        # Long-poll for the next REPL command. 204 when idle so the WebProcess
-        # just re-polls; a real command comes back as text/plain 200.
+
+
         if route == "cmd":
-            # A command must survive the WebProcess dying between the GET that
-            # takes it and the POST that answers it.
-            #
-            # CMDQ.get() REMOVES the command. The console OOMs on roughly every
-            # other load of a 40MB page, so a page that had just taken a command
-            # died before running it and the command vanished with no trace in
-            # the transcript beyond its "cmd" line -- four probes were lost that
-            # way and each looked like the kernel refusing to answer.
-            #
-            # Hold the command in INFLIGHT until /result clears it; re-deliver
-            # the same text if no result has come back within INFLIGHT_TTL.
+
+
+
+
+
+
+
+
+
+
+
             global INFLIGHT, INFLIGHT_TS, INFLIGHT_TRIES, LAST_POLL
             now_s = time.time()
             LAST_POLL = now_s
@@ -402,8 +402,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return
                 busy = INFLIGHT is not None
             if busy:
-                # a command is out and still inside its TTL; do not hand out a
-                # second one, or two pages race the same primitive
+
+
                 self.send_response(204)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
@@ -429,14 +429,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except Exception:
                 pass
             return
-        # GET /flush -- drop every queued command AND anything in flight.
-        # No restart, so the page keeps its chain. Must live below the
-        # `global` at the cmd route: `global` is function-scoped and a
-        # second declaration after a use is a SyntaxError.
-        # GET /stat -- passive liveness. Reports how long ago the page last
-        # long-polled /cmd. Sends nothing to the console.
-        # GET /jb -- start the one-button run. Idempotent while running:
-        # a second press is refused rather than queueing the chain twice.
+
+
+
+
+
+
+
+
         if route == "jb":
             with JB_LOCK:
                 busy = JB["state"] == "running"
@@ -466,8 +466,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                             "total": len(JB_STAGES)})
             return
 
-        # GET /jbstat -- progress for the console's own screen, plus the
-        # tail of the transcript so the evidence is visible on the TV.
+
+
         if route == "jbstat":
             with JB_LOCK:
                 j = dict(JB)
@@ -484,7 +484,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             age = (time.time() - LAST_POLL) if LAST_POLL else None
             self.send_json({"ok": True,
                             "last_poll_age": age,
-                            "page_alive": bool(age is not None and age < 32),  # /cmd long-polls on a 25s timeout
+                            "page_alive": bool(age is not None and age < 32),
                             "queued": CMDQ.qsize(),
                             "inflight": INFLIGHT[:120] if INFLIGHT else None,
                             "inflight_tries": INFLIGHT_TRIES,
@@ -523,8 +523,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         route = self.path.split("?", 1)[0].lstrip("/")
 
-        # A command typed in the browser console. The whole body is one
-        # command, newlines and all - no line-length ceiling, unlike stdin.
+
+
         if route == "send":
             cmd = self.body().strip()
             if cmd:
@@ -586,19 +586,19 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def bump_manifest():
-    """Re-hash every cached file, then rewrite the build stamp.
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
+\
 
-    The manifest already carried a `#<sha256>` comment beside each entry, but
-    nothing ever recomputed them, so they drifted the moment a file changed and
-    then quietly lied. That is not cosmetic. Appcache re-downloads only when the
-    MANIFEST TEXT changes, so an edited file plus an untouched manifest means
-    the console keeps serving its cached copy and the edit does not exist as far
-    as the PS4 is concerned - which is exactly how a fresh ps4_offsets.js with a
-    13.50 block got ignored while the log still said "no offsets".
-
-    Recomputing the hashes makes the manifest change by itself whenever any file
-    does, and turns silent drift into a printed report.
-    """
     p = os.path.join(ROOT, "cache.appcache")
     if not os.path.isfile(p):
         print(C.RED + "  no cache.appcache here" + C.R)
@@ -615,7 +615,7 @@ def bump_manifest():
             out.append(line)
             continue
         entry, was = m.group(1), m.group(2)
-        # "core.js?v=10" is the same file served under a cache-busting query.
+
         fp = os.path.join(ROOT, entry.split("?")[0].replace("/", os.sep))
         if not os.path.isfile(fp):
             missing.append(entry)
@@ -670,9 +670,9 @@ def main():
     print("  " + C.D + "If VPN auto-detection is wrong, restart with --ip <PC-LAN-IP>." + C.R)
     print("  " + C.D + "root: " + ROOT + C.R)
     print("  " + C.D + "log:  " + LOG + C.R)
-    # Bind every executable input needed for a claimed FW14 full-chain run to
-    # the same transcript.  Merely serving a payload is not proof it executed,
-    # but omitting its identity would make a later proof impossible to audit.
+
+
+
     proof_files = ("h.html", "h1_webprocess.html", "a.html", "repl.html",
                    "chain_afunix.js", "core.js", "mem.js",
                    "int64.js", "ps4_offsets.js", "patches/1400.bin",
@@ -684,9 +684,9 @@ def main():
             with open(path, "rb") as pf:
                 digest = hashlib.sha256(pf.read()).hexdigest()
             proof_hashes.append((name, digest))
-    # Which firmware rows does the ps4_offsets.js on disk actually carry? A run
-    # that ends in "no offsets for this firmware" is otherwise indistinguishable
-    # from a run against a console nobody added a row for.
+
+
+
     try:
         _txt = open(os.path.join(ROOT, "ps4_offsets.js"), encoding="utf-8").read()
         _rows = sorted(set(re.findall(r'PS4\["(\d+\.\d+)"\]', _txt))
@@ -730,8 +730,8 @@ def main():
     print()
 
     def stdin_feeder():
-        # Each typed line becomes one command the WebProcess eval's. Kept as a
-        # fallback; prefer the browser console, which has no line-length limit.
+
+
         try:
             for line in sys.stdin:
                 line = line.rstrip("\n")

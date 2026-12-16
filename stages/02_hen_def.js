@@ -1,35 +1,35 @@
 (function () {
-  // ===================================================================
-  // H4 -- the 14.04 HEN loader for the zrm page.
-  //
-  // Same five calls as the proven 14.02 route (HENBIN/HENRWX/HENCOPY/
-  // HENCHECK/HENGO), with ONE difference that matters: the allowlist is
-  // rebuilt from OUR blob, measured offline against hen.bin itself, not
-  // inherited from the 14.02 profile. The 1402 gates would all FAIL here
-  // and failing them would be the correct answer -- 1404 is a different
-  // build with its own dispatcher arms.
-  //
-  // MEASURED on E:\Ps4-expoit\1404hen\hen.bin, 574,304 B,
-  // sha256 286b451f..ebb1b, head e9 8b 59 00 00 -> entry 0x5990, 9 chunks:
-  //      0x59db   66 2d da 01 66 3d a2 03   sub ax,0x1da ; cmp ax,0x3a2
-  //                                         (the range top is 474+930 = 1404,
-  //                                          the 1402 form 0x3a0 is GONE)
-  //      0x1266c  66 81 ff 7c 05            cmp di,0x57c      (1402 @0x1265e)
-  //      0x2720   66 81 7c 24 16 7c 05      cmp [rsp+0x16],0x57c  (@0x2713)
-  //      0x3b4c   66 81 fe 7c 05            cmp si,0x57c      (@0x3b41)
-  //      0x51e9   66 41 81 fe 7c 05         cmp r14w,0x57c    (@0x51dd)
-  //      0xc8c0   "[HEN]"                   the config tag
-  //   no "[GoldHEN]" anywhere, "/data" present at 0xb7b0, and the
-  //   restart-suppression codegen is absent in BOTH the 1402 and the 1404
-  //   form, so HEN may restart ShellUI itself.
-  //
-  // Each 1404 arm sits a few bytes AFTER its 1402 sibling, which is what a
-  // correctly added `case 1404:` looks like in the compiled switch. Five
-  // independent arms is a much stronger identity check than a hash alone,
-  // because it says the port is IN the code path, not merely in the file.
-  //
-  // NOTHING IS LAUNCHED HERE. H4.go() is a separate call.
-  // ===================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   var H = { bin: null, map: null, fd: -1, size: 0x200000, done: 0,
             ready: false, started: false, entry: 0, chunks: 0 };
   window.H4 = H;
@@ -114,21 +114,21 @@
       passed: H.gatesPassed, sha_expected: WANT_SHA });
   };
 
-  // NOTE: the METHOD is mapit(); H.map stays the ADDRESS.
-  // Naming both `map` made H.check() dereference a function
-  // whenever it ran before the mapping existed.
+
+
+
   H.mapit = function () {
     if (!H.bin) return "run H4.load() first";
     if (H.map) return "already mapped at " + H.map;
     if (!H.gatesPassed) return "the allowlist did not pass -- refusing to map";
-    // jitshm_create (533) answers EPERM at uid 1 -- MEASURED this boot, this
-    // process: rc -1 errno 1. Also MEASURED this boot, same process:
-    //   mmap(0, 0x4000, RWX, MAP_ANON|MAP_PRIVATE, -1, 0) -> 0x2007fc000 errno 0
-    //   mmap(0, 0x4000, RW , MAP_ANON|MAP_PRIVATE, -1, 0) -> ok, then
-    //   mprotect(addr, 0x4000, 7) -> rc 0, and 48 31 c0 c3 written into the
-    //   +X page read back byte-exact.
-    // So allocate anonymously. Resolve the veneers exactly the way the probe
-    // did -- a real libkernel veneer through callAddr, never scRaw/scAny.
+
+
+
+
+
+
+
+
     function veneerAt(rva) {
       var ad = libkernelBase.add32(rva >>> 0), v = p.read8(ad);
       if ((v.low & 0x00ffffff) !== 0xc0c748 || (v.hi >>> 24) !== 0x49) return null;
@@ -167,13 +167,13 @@
     p.write4(a.add32(0x1000), 0);
     if (!w) { L("MAP", "mapping not writable at " + a); return "not writable"; }
     H.map = a; H.fd = fd; H.done = 0;
-    // dirty every page from USERLAND first, so no page is first written
-    // from ring 0 later.
+
+
     var touched = 0;
     for (var o = 0; o < H.size; o += 0x1000) {
       var ad = a.add32(o); p.write4(ad, p.read4(ad) >>> 0); touched++;
     }
-    // copy every chunk
+
     var b = H.bin, bad = 0;
     for (var ci = 0; ci < H.chunks; ci++) {
       var o0 = ci * CH, nn = Math.min(CH, b.length - o0);
@@ -218,13 +218,13 @@
   H.go = function (confirm) {
     if (!H.ready) return "H4.check() has not passed";
     if (confirm !== "LAUNCH") return "pass the string LAUNCH to start it";
-    // ⛔ HEN restarts SceShellUI, which kills this process, which runs
-    // fdescfree, which runs the blockpool destructor 82627DA0 on every pool
-    // the fire left open. On 2026-12-05 that panicked the console with
-    // "failed to free DMEM: 2" AFTER a completely successful install. The
-    // fire's SAFE RELEASE stage zeroes pool+0x48/+0x4C so 82627df0 takes its
-    // jle and the destructor never calls 82478320. Refuse to launch until it
-    // has reported SAFE-TO-DIE.
+
+
+
+
+
+
+
     if (window.__SR_SAFE !== true) {
       var srv = (window.__SR && window.__SR.VERDICT) || "never ran";
       L("GO", "REFUSED: safe release is " + srv);

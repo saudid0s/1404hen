@@ -149,10 +149,10 @@ const api = {
         return true;
     },
 
-    // Wait on a word owned by the main WebProcess, then pivot immediately.
-    // This removes the JavaScript/message-loop gap from two-thread syscall
-    // races.  The ready word lets the main thread prove that the worker is
-    // already polling before it enters its native chain.
+
+
+
+
     fireWhenU32(flagLo, flagHi, want, readyLo, readyHi,
                 sLo, sHi, timeoutMs) {
         if (!armed) throw new Error("pivot is not armed");

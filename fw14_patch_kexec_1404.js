@@ -1,61 +1,61 @@
-// fw14_patch_kexec_1404.js  --  PS4 14.04 HEN kernel patch set.
-//
-// Ported OFFLINE from E:\Ps4-expoit\1402hen\fw14_patch_kexec_1402.js on
-// 2026-12-04 by masked signature matching between
-//   14.02  kernel1402r230516.elf
-//   14.04  kernel_1404.elf   sha256 b715b501..9c78   J02702003/r231040
-// Both ELFs share the link base 0xffffffff82200000, so every rva here is
-// relative to the runtime kbase that MSR_LSTAR - 0x1c0 produces.
-//
-// Every rva below agrees with FIVE independent checks (PORT-1404.md):
-//   1. a forward masked signature matching EXACTLY ONE site in 14.04 .text;
-//   2. the stock bytes at the ported site equal 14.02's `pre`, read back
-//      from the 14.04 image                                        24/24;
-//   3. a wide +-256 byte masked window                             24/24;
-//   4. IDA: the containing function has the SAME SIZE and the site sits at
-//      the SAME byte offset inside it, in both builds               22/22;
-//   5. the deltas cluster -- 0x0 x5, -0x90 x17, -0x40 x2 -- and the kexec
-//      gadget, resolved independently, moved by the same -0x90.
-//
-// ============================================================ SCOPE =======
-// This module DOES NOT TOUCH THE DEVICE on load. It only holds the table and
-// two pure functions, `verify` and `apply`, which take byte-level kernel
-// read/write callbacks supplied by the caller. Applying any of these writes
-// changes kernel .text and needs explicit, separate operator approval.
-//
-// ======================================================== DELIVERY ========
-// 14.02 drove the blob through a KROP chain built on window.__krw14 (the
-// sdma / rt_msg2 bridge) and window.__sdLeakV4. Sony closed BOTH on 14.04
-// (rt_msg2 gained a bzero, sdma gained an identity compare), so
-// executeBlob() and its ten gadget rvas are DELETED here rather than ported
-// to addresses that cannot be reached.
-//
-// On 14.04 the writes are applied DIRECTLY through the blockpool
-// forged-window arbitrary PHYSICAL write. That path:
-//   * needs NO CR0.WP change -- it writes the physical page through OUR
-//     mapping, not through the kernel's read-only one, so the
-//     `vm_fault: fault on nofault entry` panic that bit the 14.02 compat
-//     attempt cannot happen here;
-//   * needs NO ring-0 execution, no jitshm_create, no KROP;
-//   * still needs the kernel .text PHYSICAL base. See PORT-1404.md,
-//     "الفجوة الوحيدة المتبقية".
-// BLOB_HEX below is therefore kept only as the reference encoding of the
-// same 26 writes (patches/1404patch.bin, 278 bytes,
-// sha256 d6ca7c6f6f7a68a4b8e3c2e58127bc1ee25de71fb12f5ff72445c73fc7eedd3c).
-// ==========================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 (function () {
   "use strict";
 
-  // ---- rva table, every entry verified five ways; see PORT-1404.md -------
-  var KEXEC_GADGET = 0x170a56;   // ff26 = jmp qword [rsi]
-  var GADGET_DELTA = 0x170896;   // KEXEC_GADGET - 0x1c0, for `add rdx, imm32`
-  var NOSYS        = 0x1c0710;   // the kernel's own nosys = stock sy_call
-  var SYSENT       = 0x1102b70;  // sv_table; 2/2 .data witnesses, sv_size 680
+
+  var KEXEC_GADGET = 0x170a56;
+  var GADGET_DELTA = 0x170896;
+  var NOSYS        = 0x1c0710;
+  var SYSENT       = 0x1102b70;
   var SYSENT_SZ    = 0x30;
   var KEXEC_SLOT   = 11;
 
-  // [rva, stock_before_hex, patched_after_hex]  (null = BSS / runtime-only)
+
   var SITES = [
     [0x490,"ffffffff","00000000"],[0x4b5,"7213","eb00"],
     [0x4b9,"750f","eb00"],[0x4c2,"7269","eb69"],
@@ -75,9 +75,9 @@
     [0x1102dac,"04000000","01000000"]
   ];
 
-  // [rva, bytes_to_write_hex, bytes_the_image_holds_there_hex]
-  // DECODED OUT OF the 1404 blob itself, so blob and table cannot disagree.
-  // rva 0x1102d88 is the dynamic one: write kbase + KEXEC_GADGET.
+
+
+
   var WRITES = [
     [0x4c2,"eb","72"],[0xacd,"eb","76"],
     [0x2bda0d,"eb","76"],[0x2bda51,"eb","76"],
@@ -96,13 +96,13 @@
   ];
 
   var INVARIANTS = [
-    [0x1c0,"0f01f86548892425"],   // XFAST_SYSCALL, identical to 14.02
-    [0x1c8,"a8020000"],           // identical to 14.02
-    [0x170a56,"ff26"]             // the gadget
+    [0x1c0,"0f01f86548892425"],
+    [0x1c8,"a8020000"],
+    [0x170a56,"ff26"]
   ];
 
-  // what each patch does, for the operator log -- derived from the kernel's
-  // own source-line strings and from the sysent slot that references it.
+
+
   var MEANING = {
     0x490:"early block @0x390: imm32 of `mov ecx,-1` at 0x48f -> mov ecx,0",
     0x4b5:"early block @0x390: jb -> jmp",
@@ -143,7 +143,7 @@
     "819004000000000000c78100e73b004831c0c3c781802d100102000000c781ac2d1001" +
     "010000004881c296081700488991882d10010f20c0480d000001000f22c031c0c3";
 
-  // ------------------------------------------------------------- helpers --
+
   function hexToBytes(h) {
     var a = [];
     for (var i = 0; i < h.length; i += 2) a.push(parseInt(h.substr(i, 2), 16));
@@ -155,9 +155,9 @@
     return s;
   }
 
-  // `rd(rva, n)` must return an array of n bytes read from kbase+rva.
-  // `wr(rva, bytes)` must write them. Both are supplied by the caller, so
-  // this module never assumes how kernel memory is reached.
+
+
+
 
   function verify(rd) {
     var inv = INVARIANTS.map(function (x) {
@@ -165,7 +165,7 @@
       return { rva: "0x" + x[0].toString(16), got: got, want: x[1], pass: got === x[1] };
     });
     var rows = SITES.map(function (x) {
-      if (x[1] === null) {                       // sysent[11].sy_call
+      if (x[1] === null) {
         return { rva: "0x" + x[0].toString(16), got: bytesToHex(rd(x[0], 8)),
                  dynamic: true, meaning: MEANING[x[0]] };
       }
@@ -184,9 +184,9 @@
     };
   }
 
-  // Applies the 26 writes. REFUSES unless every invariant passes and every
-  // checkable site still holds its stock bytes -- a gate constant from
-  // another context must never be allowed to drive a kernel write.
+
+
+
   function apply(rd, wr, kbaseLo, kbaseHi, opts) {
     opts = opts || {};
     var v = verify(rd);
@@ -197,7 +197,7 @@
     for (i = 0; i < WRITES.length; i++) {
       w = WRITES[i]; rva = w[0];
       if (w[1] === "@gadget") {
-        // sysent[11].sy_call = kbase + KEXEC_GADGET, little-endian qword
+
         var lo = (kbaseLo + GADGET_DELTA + 0x1c0) >>> 0;
         var hi = (kbaseHi + ((lo < (kbaseLo >>> 0)) ? 1 : 0)) >>> 0;
         var q = [lo & 255, (lo >>> 8) & 255, (lo >>> 16) & 255, (lo >>> 24) & 255,
@@ -207,7 +207,7 @@
         continue;
       }
       want = hexToBytes(w[1]);
-      if (w[2] !== null) {                     // file-backed: re-check first
+      if (w[2] !== null) {
         cur = bytesToHex(rd(rva, want.length));
         if (cur !== w[2]) {
           return { ok: false, why: "site 0x" + rva.toString(16) +
