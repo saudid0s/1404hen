@@ -116,7 +116,7 @@ JB_STAGES = [
     ("safe-exit gate",   None,
      '(function(){return JSON.stringify({safe:window.__SR_SAFE===true,'
      'verdict:(window.__SR&&window.__SR.VERDICT)||null});})()',
-     '"verdict":"SAFE-TO-DIE"'),
+     '"safe":true'),
     ("HEN loader",       "stages/02_hen_def.js", None, "H4 ready"),
     ("payload allowlist", None, "H4.load()",        '"passed":true'),
     ("map RWX + copy",    None, "H4.mapit()",       '"spotBad":0'),

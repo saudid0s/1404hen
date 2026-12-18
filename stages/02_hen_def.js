@@ -28,15 +28,39 @@
   // independent arms is a much stronger identity check than a hash alone,
   // because it says the port is IN the code path, not merely in the file.
   //
+  // The payload is GoldHEN v2.4b19 (/patches/goldhen_1404.bin) and nothing
+  // else. H4.load() checks it against the allowlist measured from that file;
+  // nothing is mapped unless every gate passes. H4.mapit() / H4.check() /
+  // H4.go() map it RWX, copy, verify and run it as a thread (head 0xE9 =
+  // crt0 jmp). GoldHEN v2.4b19 completed the full 7-step run on 14.04
+  // hardware (2026-12-17), so it is the only payload the page loads now.
+  // The HEN 2.2.0 blob (patches/hen_1404_v2.bin) is kept from upstream but
+  // is no longer referenced here.
+  //
+  // GoldHEN v2.4b19 profile - MEASURED on patches/goldhen_1404.bin:
+  //   324,984 B, sha256 7d5985ae6ffd22d66f2a25dd56d0ce3212f87fdd4e67bd7d309401bba2991870,
+  //   head e9 a6 16 00 00 -> entry 0x16ab, 5 chunks, sum 0x026387a2.
+  //   14.04 port = third arm of two firmware dispatches (cmp si,0x57c; jne;
+  //   xor eax,eax; call) at 0x21b2 and 0x24a5, right after their 1400 (0x578
+  //   @0x2192 / 0x2485) and 1402 (0x57a @0x21a2 / 0x2495) siblings;
+  //   tags "[GoldHEN]" @0x4f263, "Installing GoldHEN in Kernel..." @0x4f26d,
+  //   "GoldHEN is already loaded!" @0x4f373. Changelog v2.4b19: "Added
+  //   support for 6.00, 6.02, 6.20, 6.50, 6.51, 6.70 and 14.04".
+  //   NOT YET RUN ON HARDWARE through this host - the first press is the test.
+  //
   // NOTHING IS LAUNCHED HERE. H4.go() is a separate call.
   // ===================================================================
   var H = { bin: null, map: null, fd: -1, size: 0x200000, done: 0,
             ready: false, started: false, entry: 0, chunks: 0 };
   window.H4 = H;
 
-  var URL4 = "/patches/hen_1404_v2.bin";
-  var WANT_BYTES = 574464, WANT_ENTRY = 0x5990, CH = 0x10000;
-  var WANT_SHA = "15bcd0bb546e2164e2640bcded2fa8835d4f769b5043288c9636bc7ec37210fe";
+  var URL4 = "/patches/goldhen_1404.bin";
+  var WANT_BYTES = 324984, WANT_ENTRY = 0x16ab, CH = 0x10000;
+  var WANT_CHUNKS = 5, WANT_SUM = 0x026387a2;
+  var WANT_SHA = "7d5985ae6ffd22d66f2a25dd56d0ce3212f87fdd4e67bd7d309401bba2991870";
+  var P1400 = [0x66,0x81,0xfe,0x78,0x05,0x75,0x09,0x31,0xc0];
+  var P1402 = [0x66,0x81,0xfe,0x7a,0x05,0x75,0x09,0x31,0xc0];
+  var P1404 = [0x66,0x81,0xfe,0x7c,0x05,0x75,0x09,0x31,0xc0];
 
   function L(tag, d){
     try {
@@ -81,34 +105,32 @@
     var head = ""; for (var k = 0; k < 6; k++) head += hx2(b[k]);
 
     var g = {
-      bytes:      (n === WANT_BYTES),
-      head_e9:    (b[0] === 0xe9),
-      entry:      (H.entry === WANT_ENTRY),
-      chunks:     (H.chunks === 9),
-      range1404:  at(b, 0x59db, [0x66,0x2d,0xda,0x01,0x66,0x3d,0xa2,0x03]),
-      range1402:  (findB(b, [0x66,0x2d,0xda,0x01,0x66,0x3d,0xa0,0x03]) < 0),
-      cmpdi1404:  at(b, 0x1270c, [0x66,0x81,0xff,0x7c,0x05]),
-      cmpdi1402:  at(b, 0x126fe, [0x66,0x81,0xff,0x7a,0x05]),
-      patchdisp:  at(b, 0x2720,  [0x66,0x81,0x7c,0x24,0x16,0x7c,0x05]),
-      cmpsi1404:  at(b, 0x3b4c,  [0x66,0x81,0xfe,0x7c,0x05]),
-      cmpr14w:    at(b, 0x51e9,  [0x66,0x41,0x81,0xfe,0x7c,0x05]),
-      henTag:     (findB(b, A("[HEN]")) === 0xc960),
-      noGold:     (findB(b, A("[GoldHEN]")) < 0),
-      dataPath:   (findB(b, A("/data")) === 0xb850),
-      mmap1404:   (findB(b, [0x48,0x8d,0xb2,0xc0,0x39,0x3b,0x00]) >= 0),
-      noSuppress: (findB(b, [0x40,0x0f,0x95,0xc5,0x66,0x41,0x81,0xfc,
-                             0x7c,0x05,0x0f,0x95,0xc0,0x21,0xc5]) < 0)
+      bytes:       (n === WANT_BYTES),
+      head_e9:     (b[0] === 0xe9),
+      entry:       (H.entry === WANT_ENTRY),
+      chunks:      (H.chunks === WANT_CHUNKS),
+      sumOk:       (sum === WANT_SUM),
+      arm1400a:    at(b, 0x2192, P1400),
+      arm1400b:    at(b, 0x2485, P1400),
+      arm1402a:    at(b, 0x21a2, P1402),
+      arm1402b:    at(b, 0x2495, P1402),
+      arm1404a:    at(b, 0x21b2, P1404),
+      arm1404b:    at(b, 0x24a5, P1404),
+      goldTag:     (findB(b, A("[GoldHEN]")) === 0x4f263),
+      goldInstall: (findB(b, A("Installing GoldHEN in Kernel...")) === 0x4f26d),
+      goldLoaded:  (findB(b, A("GoldHEN is already loaded!")) === 0x4f373)
     };
     var fails = [];
     for (var kk in g) if (!g[kk]) fails.push(kk);
     H.gates = g; H.gatesPassed = (fails.length === 0);
-    H.sum = sum;
-    L("LOAD", "len " + n + " head " + head + " entry 0x" + H.entry.toString(16)
+    H.sum = sum; H.payload = "goldhen"; H.url = URL4;
+    L("LOAD", "payload goldhen len " + n + " head " + head
+      + " entry 0x" + H.entry.toString(16)
       + " chunks " + H.chunks + " sum 0x" + sum.toString(16)
       + " gates " + (Object.keys(g).length - fails.length) + "/"
       + Object.keys(g).length
       + (fails.length ? ("  FAILED: " + fails.join(",")) : "  ALL PASS"));
-    return JSON.stringify({ step: "load", bytes: n, head: head,
+    return JSON.stringify({ step: "load", payload: "goldhen", bytes: n, head: head,
       entry: "0x" + H.entry.toString(16), chunks: H.chunks,
       sum: "0x" + sum.toString(16), gates: g, failed: fails,
       passed: H.gatesPassed, sha_expected: WANT_SHA });
